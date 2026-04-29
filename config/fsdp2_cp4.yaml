@@ -1,0 +1,66 @@
+# ---------------------------------------------------------------------------
+# Accelerate config – FSDP2 with Context Parallelism (Ring Attention)
+# ---------------------------------------------------------------------------
+# This config splits every 128k-token sequence across 4 GPUs using zigzag
+# ring attention.  Each GPU processes a 32k-token micro-sequence.
+#
+# Parallelism layout (4 GPUs):
+#   dp_replicate_size = 1  (no full replication)
+#   dp_shard_size     = 1  (no data-parallel sharding beyond CP)
+#   cp_size           = 4  (all 4 GPUs used for context parallelism)
+#
+# This means effective data parallelism = 1: one packed 128k sequence is
+# processed at a time (across all GPUs), with gradient_accumulation_steps
+# in the training script controlling the effective batch size.
+# ---------------------------------------------------------------------------
+
+compute_environment: LOCAL_MACHINE
+debug: false
+distributed_type: FSDP
+
+downcast_bf16: 'no'
+enable_cpu_affinity: false
+
+fsdp_config:
+  # FSDP2 (PyTorch Fully Sharded Data Parallel v2) is required for
+  # context parallelism / ring attention in TRL.
+  fsdp_version: 2
+
+  # Activation checkpointing at the FSDP level – saves memory by
+  # recomputing activations during the backward pass instead of storing
+  # them.  Do NOT also enable gradient_checkpointing in SFTConfig.
+  fsdp_activation_checkpointing: true
+
+  fsdp_auto_wrap_policy: TRANSFORMER_BASED_WRAP
+  fsdp_cpu_ram_efficient_loading: true
+  fsdp_offload_params: false
+  fsdp_reshard_after_forward: true
+  fsdp_state_dict_type: FULL_STATE_DICT
+
+machine_rank: 0
+main_training_function: main
+mixed_precision: bf16
+num_machines: 1
+num_processes: 4                          # total GPUs on this node
+rdzv_backend: static
+same_network: true
+
+tpu_env: []
+tpu_use_cluster: false
+tpu_use_sudo: false
+use_cpu: false
+
+# ---------------------------------------------------------------------------
+# Parallelism config – this is the key block for context parallelism.
+#
+# cp_size = 4 tells Accelerate / TRL to shard the sequence dimension
+# across all 4 GPUs using the zigzag ring-attention algorithm.
+#
+# The product  dp_replicate * dp_shard * tp * cp  must equal num_processes.
+#   1 * 1 * 1 * 4 = 4  ✓
+# ---------------------------------------------------------------------------
+parallelism_config:
+  parallelism_config_dp_replicate_size: 1
+  parallelism_config_dp_shard_size: 1
+  parallelism_config_tp_size: 1
+  parallelism_config_cp_size: 4           # ← 4-way context parallelism

@@ -1,0 +1,33 @@
+# SLURM job output
+logs/
+*.err
+*.out
+*_[0-9]*.txt
+
+# Model weights & adapters
+finetuned_models/
+qwen-braingraph-*/
+
+# Compiled/cache
+unsloth_compiled_cache/
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Conda environment
+ycrc_conda/
+
+# Virtual environmnet
+.venv/
+
+# Generated data (reproducible from scripts)
+generated_graphs/
+
+# Raw datasets (may be large or restricted)
+training_data/
+
+# Analysis outputs (reproducible)
+results/
+distributions/
+gen_scripts/output/
