@@ -50,13 +50,17 @@ def build_degree_sequence(edges):
 
 
 def compute_degree_distribution(file_list, num_nodes, min_lines=None, max_lines=None):
-    """Compute the average degree distribution.
+    """Compute the average degree distribution and edge count statistics.
 
     If min_lines/max_lines are set, only files whose raw line count (after the
     'source,target' header) falls within that range are included.
+
+    Returns (avg_dist, num_valid, edge_counts) where edge_counts is a list of
+    per-graph edge counts for the valid graphs.
     """
     master_counts = Counter()
     num_valid = 0
+    edge_counts = []
 
     for filepath in file_list:
         edges, num_lines = load_graph_edges(filepath)
@@ -68,22 +72,23 @@ def compute_degree_distribution(file_list, num_nodes, min_lines=None, max_lines=
         if max_lines is not None and num_lines > max_lines:
             continue
 
-        deg_counts, _ = build_degree_sequence(edges)
+        deg_counts, num_edges = build_degree_sequence(edges)
 
         master_counts.update(deg_counts.values())
         # Account for isolated nodes
         nodes_with_edges = len(deg_counts)
         master_counts[0] += (num_nodes - nodes_with_edges)
+        edge_counts.append(num_edges)
         num_valid += 1
 
     if num_valid == 0:
-        return {}, 0
+        return {}, 0, []
 
     avg_dist = {
         deg: count / (num_nodes * num_valid)
         for deg, count in master_counts.items()
     }
-    return avg_dist, num_valid
+    return avg_dist, num_valid, edge_counts
 
 
 def kl_divergence(p_dist, q_dist):
@@ -120,11 +125,15 @@ if __name__ == "__main__":
     results.append(f"True: {len(true_86_files)} files")
     results.append(f"Generated: {len(gen_86_files)} files")
 
-    true_86_dist, n_true_86 = compute_degree_distribution(true_86_files, num_nodes=86)
-    gen_86_dist, n_gen_86 = compute_degree_distribution(gen_86_files, num_nodes=86)
+    true_86_dist, n_true_86, true_86_edges = compute_degree_distribution(true_86_files, num_nodes=86)
+    gen_86_dist, n_gen_86, gen_86_edges = compute_degree_distribution(gen_86_files, num_nodes=86)
 
     results.append(f"Valid true graphs: {n_true_86}")
+    if n_true_86 > 0:
+        results.append(f"  Edges per graph: mean={np.mean(true_86_edges):.2f}, std={np.std(true_86_edges):.2f}")
     results.append(f"Valid generated graphs: {n_gen_86}")
+    if n_gen_86 > 0:
+        results.append(f"  Edges per graph: mean={np.mean(gen_86_edges):.2f}, std={np.std(gen_86_edges):.2f}")
 
     if n_true_86 > 0 and n_gen_86 > 0:
         kl_86 = kl_divergence(true_86_dist, gen_86_dist)
@@ -152,13 +161,17 @@ if __name__ == "__main__":
     results.append(f"True: {len(true_124_files)} files")
     results.append(f"Generated (before filtering): {len(gen_124_files)} files")
 
-    true_124_dist, n_true_124 = compute_degree_distribution(true_124_files, num_nodes=124)
-    gen_124_dist, n_gen_124 = compute_degree_distribution(
+    true_124_dist, n_true_124, true_124_edges = compute_degree_distribution(true_124_files, num_nodes=124)
+    gen_124_dist, n_gen_124, gen_124_edges = compute_degree_distribution(
         gen_124_files, num_nodes=124, min_lines=2500, max_lines=4000
     )
 
     results.append(f"Valid true graphs: {n_true_124}")
+    if n_true_124 > 0:
+        results.append(f"  Edges per graph: mean={np.mean(true_124_edges):.2f}, std={np.std(true_124_edges):.2f}")
     results.append(f"Valid generated graphs (after filtering): {n_gen_124}")
+    if n_gen_124 > 0:
+        results.append(f"  Edges per graph: mean={np.mean(gen_124_edges):.2f}, std={np.std(gen_124_edges):.2f}")
 
     if n_true_124 > 0 and n_gen_124 > 0:
         kl_124 = kl_divergence(true_124_dist, gen_124_dist)
