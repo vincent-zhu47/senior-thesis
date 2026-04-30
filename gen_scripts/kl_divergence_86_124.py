@@ -7,10 +7,12 @@ import glob
 def load_graph_edges(filepath):
     """Read edges from a file, handling optional preamble text before 'source,target'.
 
-    Returns a list of (source, target) tuples with integer node IDs,
-    or None if the file doesn't contain valid integer edge data.
+    Returns (edges, num_lines) where edges is a list of (source, target) tuples
+    with integer node IDs and num_lines is the raw line count after the header,
+    or (None, 0) if the file doesn't contain valid integer edge data.
     """
     edges = []
+    num_lines = 0
     reading = False
     with open(filepath, "r") as f:
         for line in f:
@@ -20,6 +22,7 @@ def load_graph_edges(filepath):
                 continue
             if not reading:
                 continue
+            num_lines += 1
             parts = stripped.split(",")
             if len(parts) == 2:
                 a, b = parts[0].strip(), parts[1].strip()
@@ -27,8 +30,8 @@ def load_graph_edges(filepath):
                     edges.append((a, b))
                 else:
                     # Non-integer node labels — this file is not "good"
-                    return None
-    return edges if edges else None
+                    return None, 0
+    return (edges, num_lines) if edges else (None, 0)
 
 
 def build_degree_sequence(edges):
@@ -46,25 +49,26 @@ def build_degree_sequence(edges):
     return degree, len(seen)
 
 
-def compute_degree_distribution(file_list, num_nodes, min_edges=None, max_edges=None):
+def compute_degree_distribution(file_list, num_nodes, min_lines=None, max_lines=None):
     """Compute the average degree distribution.
 
-    If min_edges/max_edges are set, only files within that edge count range are included.
+    If min_lines/max_lines are set, only files whose raw line count (after the
+    'source,target' header) falls within that range are included.
     """
     master_counts = Counter()
     num_valid = 0
 
     for filepath in file_list:
-        edges = load_graph_edges(filepath)
+        edges, num_lines = load_graph_edges(filepath)
         if edges is None:
             continue
 
-        deg_counts, num_edges = build_degree_sequence(edges)
+        if min_lines is not None and num_lines < min_lines:
+            continue
+        if max_lines is not None and num_lines > max_lines:
+            continue
 
-        if min_edges is not None and num_edges < min_edges:
-            continue
-        if max_edges is not None and num_edges > max_edges:
-            continue
+        deg_counts, _ = build_degree_sequence(edges)
 
         master_counts.update(deg_counts.values())
         # Account for isolated nodes
@@ -130,25 +134,27 @@ if __name__ == "__main__":
 
     # ===== 124-node graphs =====
     true_124_dir = os.path.join(base, "training_data/124_edge_lists")
-    gen_124_dir_1 = os.path.join(base, "generated_graphs/124graphs_3")
-    # gen_124_dir_2 = os.path.join(base, "generated_graphs/124graphs_2")
+    gen_124_dir_1 = os.path.join(base, "generated_graphs/124graphs")
+    gen_124_dir_2 = os.path.join(base, "generated_graphs/124graphs_2")
+    gen_124_dir_3 = os.path.join(base, "generated_graphs/124graphs_3")
 
     true_124_files = sorted(glob.glob(os.path.join(true_124_dir, "*.txt")))
     gen_124_files = sorted(
         glob.glob(os.path.join(gen_124_dir_1, "*.txt"))
-        # + glob.glob(os.path.join(gen_124_dir_2, "*.txt"))
+         + glob.glob(os.path.join(gen_124_dir_2, "*.txt"))
+         + glob.glob(os.path.join(gen_124_dir_3, "*.txt"))
     )
 
     results.append("")
     results.append("=" * 50)
-    results.append("124-Node Graphs (filtered: integer nodes, 2500-4000 edges)")
+    results.append("124-Node Graphs (filtered: integer nodes, 2500-4000 lines)")
     results.append("=" * 50)
     results.append(f"True: {len(true_124_files)} files")
     results.append(f"Generated (before filtering): {len(gen_124_files)} files")
 
     true_124_dist, n_true_124 = compute_degree_distribution(true_124_files, num_nodes=124)
     gen_124_dist, n_gen_124 = compute_degree_distribution(
-        gen_124_files, num_nodes=124, min_edges=2500, max_edges=4000
+        gen_124_files, num_nodes=124, min_lines=2500, max_lines=4000
     )
 
     results.append(f"Valid true graphs: {n_true_124}")

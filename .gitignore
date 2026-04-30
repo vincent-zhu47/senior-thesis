@@ -7,6 +7,8 @@ logs/
 # Model weights & adapters
 finetuned_models/
 qwen-braingraph-*/
+*.pkl
+*.pt
 
 # Compiled/cache
 unsloth_compiled_cache/
@@ -18,7 +20,7 @@ __pycache__/
 # Conda environment
 ycrc_conda/
 
-# Virtual environmnet
+# Virtual environment
 .venv/
 
 # Generated data (reproducible from scripts)
@@ -31,3 +33,7 @@ training_data/
 results/
 distributions/
 gen_scripts/output/
+
+# Benchmark datasets & checkpoints
+benchmark/data/
+benchmark/base_params/

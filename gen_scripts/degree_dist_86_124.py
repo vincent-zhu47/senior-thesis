@@ -128,6 +128,7 @@ if __name__ == "__main__":
     gen_124_files = sorted(
         glob.glob(os.path.join(base, "generated_graphs/124graphs/*.txt"))
         + glob.glob(os.path.join(base, "generated_graphs/124graphs_2/*.txt"))
+        + glob.glob(os.path.join(base, "generated_graphs/124graphs_3/*.txt"))
     )
 
     print(f"124-node: true={len(true_124_files)}, gen={len(gen_124_files)} (before filtering)")
